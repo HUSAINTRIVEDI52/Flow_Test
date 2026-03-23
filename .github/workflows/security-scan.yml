@@ -1,0 +1,33 @@
+name: Project Security Scan
+
+on:
+  push:
+    branches: [ main, DevSecOps-CI-CD-Pipeline, Devlopment-Pipeline ]
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run Centralized Security Scan
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }} # Use the Domain or IP
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+        run: |
+          # Extract IP from the URL (removes http:// and /sonar)
+          CLEAN_IP=$(echo "${{ env.SONAR_HOST_URL }}" | sed -e 's|^[^/]*//||' -e 's|/.*$|' | cut -d: -f1)
+          
+          chmod +x scripts/security-scan.sh
+          ./scripts/security-scan.sh "$CLEAN_IP" "${{ env.SONAR_TOKEN }}" "${{ env.DB_PASSWORD }}"
+
+      - name: Upload Security Reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-reports
+          path: "dependency-check-report.*"
